@@ -1,0 +1,7 @@
+.DS_Store
+.venv/
+__pycache__/
+# 生成脚本的中间结果
+design/_build/checks.json
+design/_build/rib.json
+3mf/check.json

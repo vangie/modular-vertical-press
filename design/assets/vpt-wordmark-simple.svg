@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" role="img" aria-labelledby="title desc">
+  <title id="title">VPT</title>
+  <desc id="desc">VPT wordmark for Modular Vertical Press Tooling System</desc>
+  <rect x="0" y="0" width="300" height="300" rx="58" fill="#142b3d"/>
+  <text x="150" y="188" text-anchor="middle" fill="#f4f7f8" font-family="Arial,Helvetica,sans-serif" font-size="112" font-weight="800" letter-spacing="-6">VPT</text>
+  <rect x="66" y="218" width="168" height="11" rx="5.5" fill="#ef7d22"/>
+  <text x="352" y="130" fill="#142b3d" font-family="Arial,Helvetica,sans-serif" font-size="49" font-weight="700" letter-spacing="2">MODULAR VERTICAL</text>
+  <text x="352" y="194" fill="#142b3d" font-family="Arial,Helvetica,sans-serif" font-size="49" font-weight="700" letter-spacing="2">PRESS TOOLING SYSTEM</text>
+</svg>
