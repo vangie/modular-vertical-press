@@ -2,9 +2,11 @@
 
 一台 3D 打印的小型手摇压机，可以快速换头：装上正点原子 TB1 电烙铁压热熔螺母，换上 HOTO 小猴电磨钻孔。两把工具共用一条轴线。
 
+**[打开在线 3D 安装说明](https://codelife.me/modular-vertical-press/)**：22 步安装和使用说明，可以旋转、拆开、看剖面，点开就能用。
+
 ![左：TB1 电烙铁机头。右：HOTO 小猴电磨机头](docs/hero.png)
 
-**English:** A 3D-printed benchtop press with quick-change tool heads, for heat-set inserts (ALIENTEK TB1 iron) and light drilling (HOTO QWLDM001 rotary tool). It is a remix of [HeatSync by Thinkable](https://makerworld.com/en/models/2456766), licensed CC BY-NC-SA 4.0 (non-commercial). The current revision has passed CAD checks and test slicing but **has not been fully printed and tested yet**. Documentation is in Chinese; the STL files and the 3D viewer work without it.
+**English:** A 3D-printed benchtop press with quick-change tool heads, for heat-set inserts (ALIENTEK TB1 iron) and light drilling (HOTO QWLDM001 rotary tool). It is a remix of [HeatSync by Thinkable](https://makerworld.com/en/models/2456766), licensed CC BY-NC-SA 4.0 (non-commercial). The current revision has passed CAD checks and test slicing but **has not been fully printed and tested yet**. Documentation is in Chinese; the STL files and the [online 3D viewer](https://codelife.me/modular-vertical-press/) work without it.
 
 > **当前状态：这一版还没有完整的实物验证。**
 > 152 项几何和估算检查全部通过，5 盘都用 Bambu Studio 试切过，没有警告。但主机壳、夹板、Dock 和两个机头是新改的形状，还没有这一版的实打记录。拉簧初拉力、夹紧力、限位防滑等数字是估算。建议先打一两件试配，再打全部。
@@ -43,7 +45,7 @@
 | [`3mf/垂直压机.3mf`](3mf/) | Bambu Studio 工程，5 盘，按 Bambu Lab P3C 0.4 喷嘴设好，没有切片 |
 | [`stl/`](stl/) | 全部打印件，已经是打印姿态，带防翘边耳片。其他打印机用这个 |
 | [`BOM.md`](BOM.md) | 五金、打印件、耗材和时间 |
-| [`index.html`](index.html) | 可交互的 3D 页面：22 步安装和使用说明、爆炸图、剖面、换头演示。**下载后用浏览器打开**，离线能用 |
+| [`index.html`](index.html) | 可交互的 3D 页面：22 步安装和使用说明、爆炸图、剖面、换头演示。**[在线打开](https://codelife.me/modular-vertical-press/)**，也可以下载后离线用 |
 | [`design/`](design/) | 参数化源码（Python），改尺寸从这里改 |
 | [`ref/original_parts/`](ref/original_parts/) | 用到的 HeatSync 原装件网格，生成脚本要读 |
 
@@ -57,7 +59,7 @@
    - 底边的薄圆片是防翘边耳片，打完掰掉并修平。切片时关掉自动 brim。
    - `*_text.stl` 是镶字，和同名零件坐标相同。只有提手的白字需要换料，不想换就只打 `01_handle.stl`，字会是凹刻。
    - 26 是临时木块，有 10 mm 木板就不用打。
-3. **装配**：打开 `index.html`，点“安装步骤”，跟着做。
+3. **装配**：打开[在线 3D 页面](https://codelife.me/modular-vertical-press/)，点“安装步骤”，跟着做。
 
 ## 使用限制
 
