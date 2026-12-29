@@ -24,7 +24,7 @@ TOOLS = 7      # 按 7 个工具头的 P3C 配置, 每个头固定一卷料, 换
 # 盘: 名字, 擦料塔位置, [(STL, 显示的名字, 本体颜色, 字的颜色, [(x, y, 逆时针转几个 90 度)...], 单独的参数)]. 字的颜色写 None = 不镶字, 留着凹刻
 # 位置按零件俯视轮廓排, 零件之间空 8 mm 以上. 青件和黑件分盘, 整盘不换头.
 PLATES = [
-    ('1 黑 主机壳 TB1机头 提手', (15, 235), [('05_main_housing', '05 主机壳', '黑', None, [(61, 158, 0)], {}), ('22_vpt_head_tb1', '22 TB1 机头', '黑', None, [(190, 128, 0)], {}), ('01_handle', '01 提手', '黑', '白', [(74, 62, 0)], {})]),
+    ('1 黑 主机壳 TB1机头 提手', (40, 205), [('05_main_housing', '05 主机壳', '黑', None, [(61, 158, 0)], {}), ('22_vpt_head_tb1', '22 TB1 机头', '黑', None, [(190, 128, 0)], {}), ('01_handle', '01 提手', '黑', '白', [(74, 62, 0)], {})]),
     ('2 青 夹板 Dock 小猴机头', (15, 235), [('25_vpt_clamp_tray', '25 夹板', '青', None, [(72, 116, 0)], {}), ('21_vpt_dock', '21 Dock', '青', None, [(192, 60, 0)], {}), ('23_vpt_head_hoto', '23 小猴机头', '青', None, [(195, 150, 0)], {})]),
     ('3 黑 底座 轴 限位', (15, 235), [('03a_base', '03a 底座', '黑', None, [(90, 128, 0)], {}), ('10_shaft', '10 轴 100% 填充', '黑', None, [(215, 60, 0)], SOLID), ('24_vpt_depth_stop', '24 深度限位 100% 填充', '黑', None, [(214, 160, 0)], SOLID)]),
     ('4 青 齿条 齿轮 摇杆 端止', (15, 235), [('08_rack_gear', '08 齿条', '青', None, [(60, 110, 0)], {}), ('04_lever', '04 摇杆', '青', None, [(120, 125, 0)], {}), ('02_gear', '02 齿轮', '青', None, [(185, 90, 0)], {}), ('12_end_stop', '12 端止', '青', None, [(185, 145, 0)], {})]),
@@ -130,6 +130,7 @@ def check(src, PLATES):
                     if on and q.get('E', 0) > 0 and new != xy: t += [xy, new]
                     xy = new
             if t: r['tower'] = [min(a for a, _ in t), min(b for _, b in t), max(a for a, _ in t), max(b for _, b in t)]
+            if t and (min(r['tower']) < 0 or max(r['tower']) > 256): r['err'] = f"擦料塔超出热床: {r['tower']}"      # Bambu Studio 命令行试切不会报这个
             m = g.split('; CHANGE_LAYER'); r['sample'] = [re.findall(r'^T(\d+)$|^M620 S(\d+)', s, re.M) for s in m[8:12]]; r['z'] = re.findall(r'^; Z_HEIGHT: ([\d.]+)', g, re.M)[-1:]
             r['foot'] = re.findall(r'^; (?:filament used|total filament|estimated|filament cost|flush|model printing|total estimated)[^\n]*', g, re.M)[:20]
         except Exception as e: r['err'] = repr(e); r['log'] = log[-2500:]
