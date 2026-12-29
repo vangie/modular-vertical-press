@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""生成一个工程文件 垂直压机.3mf，共 5 盘 (P3C 0.4, 7 个工具头), 全部 PLA 单色, 不叠色: 黑色件和青色件分盘. 摆好盘, 配好颜色、材料和参数, 不切片. 只用标准库, 在装了 Bambu Studio 的 Mac 上运行.
+"""生成一个工程文件 垂直压机.3mf，共 5 盘 (P3C 0.4, 7 个工具头), 全部 PLA 单色, 不叠色: 黑色件和青色件分盘. 摆好盘, 配好颜色、材料和参数, 不切片.
+打印机、工艺和耗材只用 Bambu Studio 自带的系统预设, 所以同一个文件也能传到 MakerWorld (它不收自定义预设和混色耗材). 只用标准库, 在装了 Bambu Studio 的 Mac 上运行.
 
   python3 make_project.py            生成工程文件
   python3 make_project.py check      再让 Bambu Studio 读一遍并逐盘试切, 结果写到 3mf/check.json (只为核对, 不留切片文件)
 
-叠色 (现在不用了, MIX 只留给评审页算颜色) = Bambu Studio 的混色耗材: 每一层拆成几个薄层, 分别用几卷料打. 配方在 MIX, 色值是 Bambu Studio 自带的 PLA Palette 实测数据
-(resources/filament_mixing/standard_color_recipes.json), 不是估的. 薄层按耗材编号从小到大往上叠, 所以朝上的面是编号大的那种颜色."""
+MIX 是混色配方, 打印文件不用, 只留给评审页算颜色. 色值是 Bambu Studio 自带的 PLA Palette 实测数据
+(resources/filament_mixing/standard_color_recipes.json), 不是估的."""
 import json, os, re, shutil, struct, subprocess, sys, tempfile, zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT, PR = ROOT, os.path.join(ROOT, 'tools', 'profiles')
@@ -13,14 +14,13 @@ STL, DEST = os.environ.get('VPT_STL') or os.path.join(OUT, 'stl'), os.environ.ge
 BAMBU = '/Applications/BambuStudio.app/Contents/MacOS/BambuStudio'
 NAME, VERSION = '垂直压机.3mf', '02.09.02.65'
 PROF = '/Applications/BambuStudio.app/Contents/Resources/profiles/BBL/machine'
-PETG = 'PETG Matte 黑'
-FIL = [('黑', '#000000'), (PETG, '#1C1D20'), ('品红', '#E24585'), ('青', '#0090DA'), ('白', '#FFFFFF'), ('黄', '#FCE300')]      # 真实的料, 编号从 1 开始, 就是仓位号. 2 号仓带烘干, 放 PETG. 品红的编号必须小于青, 不然深蓝朝上的面会变成品红
+FIL = [('黑', '#000000'), ('青', '#0090DA'), ('白', '#FFFFFF'), ('黄', '#FCE300')]      # 真实的料, 全部 PLA, 编号从 1 开始
 MIX = [('雾蓝', '#8BAAB5', {'青': 15, '黑': 15, '白': 70}), ('深蓝', '#495A80', {'青': 65, '品红': 15, '黑': 20}), ('橙', '#DD8738', {'黄': 75, '品红': 25}),
        ('天蓝 (雾蓝的备选)', '#84C7DE', {'青': 20, '白': 80}), ('亮深蓝 (深蓝的备选)', '#496597', {'青': 80, '品红': 20}), ('偏红的橙 (橙的备选)', '#D77345', {'黄': 60, '品红': 40})]
 ID = {n: i + 1 for i, (n, *_) in enumerate(FIL + MIX)}
 S1 = MIX[3][0]
 SOLID = {'sparse_infill_density': '100%', 'sparse_infill_pattern': 'zig-zag'}
-TOOLS = 7      # 按 7 个工具头的 P3C 配置, 每个头固定一卷料, 换色 = 换头, 不冲料, 但试切下来每次换头连擦料约 40 秒. 2 号 PETG Matte 黑, 7 号空着, 其余 PLA
+TOOLS = 7      # 按 7 个工具头的 P3C 配置, 每个头固定一卷料, 换色 = 换头, 不冲料, 但试切下来每次换头连擦料约 40 秒. 只用 4 个头
 # 盘: 名字, 擦料塔位置, [(STL, 显示的名字, 本体颜色, 字的颜色, [(x, y, 逆时针转几个 90 度)...], 单独的参数)]. 字的颜色写 None = 不镶字, 留着凹刻
 # 位置按零件俯视轮廓排, 零件之间空 8 mm 以上. 青件和黑件分盘, 整盘不换头.
 PLATES = [
@@ -31,9 +31,8 @@ PLATES = [
     ('5 黄 球', (15, 235), [('07_knob', '07 球', '黄', None, [(128, 128, 0)], {})])]
 HOLD = set()      # 摆在盘里但设成不打印的件
 STRIDE = 256 * 1.2
-# 2 号仓的 PETG 现在没有零件用, 留着设置备用. 热床只有一个温度, 取各种料里最高的
-PETG_BED = {'textured_plate_temp_initial_layer': '65', 'textured_plate_temp': '60'}
-JOBS = [(NAME, FIL, [], PLATES)]
+SYS_PROC, CHANGED = '0.20mm Standard @BBL P3C', 'brim_type;enable_mixed_color_sublayer;wall_loops'      # 用的系统工艺, 以及在它上面改过的参数
+JOBS = [(NAME, FIL, PLATES)]
 XML = '<?xml version="1.0" encoding="UTF-8"?>\n'
 
 
@@ -55,37 +54,34 @@ def mesh_xml(path):
     return '<mesh><vertices>' + ''.join('<vertex x="%.4f" y="%.4f" z="%.4f"/>' % v for v in vs) + '</vertices><triangles>' + ''.join('<triangle v1="%d" v2="%d" v3="%d"/>' % tuple(f) for f in fs) + '</triangles></mesh>'
 
 
-def settings(tmp, FIL, MIX, PLATES):
-    """让 Bambu Studio 自己把机器、工艺和每个耗材的参数展开成完整的工程设置, 再补上混色和擦料塔."""
-    p = json.load(open(f'{PR}/process_heatsync.json')); p.update(name='垂直压机 0.20mm', print_settings_id='垂直压机 0.20mm', brim_type='no_brim', enable_mixed_color_sublayer='1' if MIX else '0')      # 防翘边耳片已经画在 STL 里
+def settings(tmp, FIL, PLATES):
+    """让 Bambu Studio 自己把机器、工艺和每个耗材的参数展开成完整的工程设置, 再补上工具头和擦料塔."""
+    p = json.load(open(f'{PR}/process_heatsync.json')); p.update(name='垂直压机 0.20mm', print_settings_id='垂直压机 0.20mm', brim_type='no_brim', enable_mixed_color_sublayer='0')      # 防翘边耳片已经画在 STL 里
     proc = os.path.join(tmp, 'process.json'); json.dump(p, open(proc, 'w')); fil = []
-    for i, x in enumerate(FIL + MIX):
-        d = json.load(open(f"{PR}/{'filament_petg_matte' if x[0] == PETG else 'filament_pla_palette'}.json")); d['filament_colour'] = [x[1]]
+    for i, x in enumerate(FIL):
+        d = json.load(open(f'{PR}/filament_pla_palette.json')); d['filament_colour'] = [x[1]]
         fil.append(os.path.join(tmp, f'f{i}.json')); json.dump(d, open(fil[-1], 'w'))
     rc, log = run(['--curr-bed-type', 'Textured PEI Plate', '--load-settings', f'{PR}/machine.json;{proc}', '--load-filaments', ';'.join(fil), '--orient', '0', '--arrange', '1', '--outputdir', tmp, '--export-3mf', 'base.3mf', os.path.join(STL, '12_end_stop.stl')], tmp)
     base = os.path.join(tmp, 'base.3mf')
     if not os.path.exists(base): sys.exit(f'Bambu Studio 没有生成设置 ({rc})\n{log}')
-    c = json.loads(zipfile.ZipFile(base).read('Metadata/project_settings.config')); n, k = len(FIL + MIX), len(FIL)
+    c = json.loads(zipfile.ZipFile(base).read('Metadata/project_settings.config')); n = len(FIL)
     if len(c['filament_colour']) != n: sys.exit(f"耗材数不对: {len(c['filament_colour'])}")
-    ph = [''] * k; fr = ['0'] * n
-    c.update(filament_colour=[x[1] for x in FIL + MIX], filament_is_mixed=['0'] * k + ['1'] * len(MIX), filament_mixed_gradient=fr, filament_mixed_gradient_per_part=fr, filament_mixed_gradient_range=[''] * n, filament_mixed_gradient_curve=[''] * n,
-             filament_mixed_components=ph + [','.join(str(i) for i in sorted(ID[a] for a in m)) for _, _, m in MIX],
-             filament_mixed_sublayer_ratios=ph + [','.join('%.2f' % (m[a] / 100) for a in sorted(m, key=ID.get)) for _, _, m in MIX],
+    c.update(filament_colour=[x[1] for x in FIL],
              extruder_nozzle_count=[str(TOOLS)], extruder_nozzle_diameter=['0.4'] * TOOLS, extruder_nozzle_slot=[str(i) for i in range(TOOLS)], extruder_nozzle_volume_type=['Standard'] * TOOLS, extruder_nozzle_stats=[f'Standard#{TOOLS}'], extruder_ams_count=['1#0|4#0'],
              filament_map=['1'] * n, filament_map_2=['1'] * n, filament_volume_map=['0'] * n, filament_nozzle_map=['0'] * n,
-             enable_mixed_color_sublayer='1' if MIX else '0', brim_type='no_brim', wipe_tower_x=[str(p[1][0]) for p in PLATES], wipe_tower_y=[str(p[1][1]) for p in PLATES])
+             enable_mixed_color_sublayer='0', brim_type='no_brim', wipe_tower_x=[str(p[1][0]) for p in PLATES], wipe_tower_y=[str(p[1][1]) for p in PLATES])
     # 机器的开头、结尾、换头 G-code 在单独的模板文件里, 命令行不会自己带上, 会退回一段通用代码: 单料的盘就没有选头指令, 用料被记成 1 号. 从 Bambu Studio 自带的模板补上
     for key in ('machine_start_gcode', 'machine_end_gcode', 'time_lapse_gcode', 'change_filament_gcode', 'layer_change_gcode'):
         v = json.load(open(os.path.join(PROF, f"{c['printer_settings_id']} template {key}.json")))[key]; c[key] = v[0] if isinstance(v, list) else v
-    q = [x[0] for x in FIL + MIX].index(PETG)
-    for key, v in PETG_BED.items(): c[key][q] = v
-    d = [''] * (n + 2); d[q + 1] = ';'.join(PETG_BED); c['different_settings_to_system'] = d      # 不写进这张表, 图形界面会换回系统默认的 70 度
+    # 记成 "系统工艺 + 改过的参数", 不带自定义预设名. 不写进这张表, 图形界面会换回系统默认值
+    c.update(print_settings_id=SYS_PROC, different_settings_to_system=[CHANGED] + [''] * (n + 1), inherits_group=[''] * (n + 2))
+    for k in [k for k in c if k.startswith('filament_mixed') or k == 'filament_is_mixed']: del c[k]
     return c
 
 
-def build(dst, FIL, MIX, PLATES):
-    ID, COLS = {n: i + 1 for i, (n, *_) in enumerate(FIL + MIX)}, int(-(-len(PLATES) ** .5 // 1))
-    tmp = tempfile.mkdtemp(prefix='vpt_'); c = settings(tmp, FIL, MIX, PLATES); res, items, cfg, plates, i, uid = [], [], [], [], 1, 1
+def build(dst, FIL, PLATES):
+    ID, COLS = {n: i + 1 for i, (n, *_) in enumerate(FIL)}, int(-(-len(PLATES) ** .5 // 1))
+    tmp = tempfile.mkdtemp(prefix='vpt_'); c = settings(tmp, FIL, PLATES); res, items, cfg, plates, i, uid = [], [], [], [], 1, 1
     for n, (pname, _, objs) in enumerate(PLATES):
         ox, oy, inst = n % COLS * STRIDE, -(n // COLS) * STRIDE, ''
         for f, label, body, text, pos, extra in objs:
@@ -112,11 +108,11 @@ def build(dst, FIL, MIX, PLATES):
 
 
 def check(src, PLATES):
-    """Bambu Studio 读入后原样导出 (看盘数、颜色、混色有没有丢), 再逐盘试切."""
+    """Bambu Studio 读入后原样导出 (看盘数、颜色、预设有没有丢), 再逐盘试切."""
     tmp = tempfile.mkdtemp(prefix='vptc_'); out = {}
     rc, log = run(['--outputdir', tmp, '--export-3mf', 'round.3mf', src], tmp); p = os.path.join(tmp, 'round.3mf'); out['读入 ' + os.path.basename(src)] = dict(rc=rc, ok=os.path.exists(p), log=log[-600:])
     if os.path.exists(p):
-        z = zipfile.ZipFile(p); c = json.loads(z.read('Metadata/project_settings.config')); out['读入 ' + os.path.basename(src)].update({k: c.get(k) for k in ('filament_colour', 'filament_is_mixed', 'filament_mixed_components', 'filament_mixed_sublayer_ratios', 'filament_settings_id', 'filament_type', 'enable_mixed_color_sublayer', 'brim_type', 'wipe_tower_x', 'wipe_tower_y', 'layer_height', 'flush_volumes_matrix', 'print_settings_id')}, model=z.read('Metadata/model_settings.config').decode())
+        z = zipfile.ZipFile(p); c = json.loads(z.read('Metadata/project_settings.config')); out['读入 ' + os.path.basename(src)].update({k: c.get(k) for k in ('filament_colour', 'filament_settings_id', 'filament_type', 'enable_mixed_color_sublayer', 'brim_type', 'wipe_tower_x', 'wipe_tower_y', 'layer_height', 'flush_volumes_matrix', 'print_settings_id', 'printer_settings_id', 'different_settings_to_system')}, model=z.read('Metadata/model_settings.config').decode())
     for n, (name, *_) in enumerate(PLATES, 1):
         d = os.path.join(tmp, str(n)); os.makedirs(d); rc, log = run(['--slice', str(n), '--outputdir', d, '--export-3mf', 'p.3mf', src], d); p = os.path.join(d, 'p.3mf'); r = dict(name=name, rc=rc)
         try:
@@ -153,7 +149,7 @@ def summary():
                 for q in (mix[c][1] if c in mix else [c]) if c else []:
                     if q not in use: use.append(q)
         use.sort(key=ID.get); i = res.get(name, {}).get('info', ''); k = lambda key: float(re.search(rf'key="{key}" value="([^"]*)"', i).group(1) or 0); body = objs[0][2]
-        real = [f[0] for f in next(j[1] for j in JOBS if any(q[0] == name for q in j[3]))]; g = {real[int(a) - 1]: float(w) for a, w in re.findall(r'<filament id="(\d+)"[^>]*used_g="([\d.]+)"', i) if real[int(a) - 1] in use}
+        real = [f[0] for f in next(j[1] for j in JOBS if any(q[0] == name for q in j[2]))]; g = {real[int(a) - 1]: float(w) for a, w in re.findall(r'<filament id="(\d+)"[^>]*used_g="([\d.]+)"', i) if real[int(a) - 1] in use}
         t = round(k('prediction') / 60) if i else 0
         out.append(dict(no=name[0], name=name, parts='、'.join(l + (f' × {len(pos)}' if len(pos) > 1 else '') for _, l, _, _, pos, _ in objs), fil='、'.join(use), hex=mix[body][0] if body in mix else hexs[body], minutes=t, grams=round(k('weight')) if i else 0, by=g, changes=res.get(name, {}).get('changes', 0),
                         cost=(f'{t // 60} 小时 {t % 60} 分，{k("weight"):.0f} g' + (f'，换头 {res[name]["changes"]} 次' if res[name].get('changes') else '')) if i else '', note=NOTE.get(name[0], '')))
@@ -162,8 +158,8 @@ def summary():
 
 if __name__ == '__main__':
     res = {}
-    for name, fil, mix, plates in JOBS:
+    for name, fil, plates in JOBS:
         p = os.path.join(DEST, name)
-        if sys.argv[1:] != ['check-only']: build(p, fil, mix, plates)
+        if sys.argv[1:] != ['check-only']: build(p, fil, plates)
         if sys.argv[1:]: res.update(check(p, plates))
     if res: json.dump(res, open(os.path.join(DEST, 'check.json'), 'w'), ensure_ascii=False, indent=1)
