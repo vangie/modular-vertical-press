@@ -9,6 +9,14 @@
 > **当前状态：这一版还没有完整的实物验证。**
 > 152 项几何和估算检查全部通过，5 盘都用 Bambu Studio 试切过，没有警告。但主机壳、夹板、Dock 和两个机头是新改的形状，还没有这一版的实打记录。拉簧初拉力、夹紧力、限位防滑等数字是估算。建议先打一两件试配，再打全部。
 
+## 实物照片
+
+| TB1 电烙铁 | HOTO 小猴电磨 | 俯视 |
+|:-:|:-:|:-:|
+| <img src="docs/photos/tb1.jpg" width="260" alt="装着 TB1 电烙铁的上一版实物"> | <img src="docs/photos/hoto.jpg" width="260" alt="装着 HOTO 小猴电磨的上一版实物"> | <img src="docs/photos/top.jpg" width="260" alt="从上方看上一版实物"> |
+
+照片是**上一版**的实物，配色和部分结构与现在的文件不同：现行版把 TB1 夹紧旋钮移到了右侧，重做了挂簧点和夹板，照片里也没有装深度限位。背景做过虚化，机器没有修图。
+
 ## 和原版 HeatSync 的主要区别
 
 - **快换机头**：齿条上固定一个 Dock，机头推入、上提，拧一颗手拧螺丝锁紧。
@@ -17,6 +25,16 @@
 - **夹板**：夹住一块 100 × 100 × 10 mm 的木块当台面，用坏了就换。
 - **拉簧**：每侧一根，两端都用螺丝固定，65 mm 行程。
 - **主机壳**：固定螺丝藏进机体，可以整体上移 25 mm。
+
+## 现行版渲染图
+
+| 换机头 | 分档挂高 |
+|:-:|:-:|
+| <img src="docs/renders/swap.jpg" width="400" alt="TB1 机头从 Dock 上取下"> | <img src="docs/renders/levels.jpg" width="400" alt="TB1 机头挂在较高的档位"> |
+| **深度限位** | **夹板和木块** |
+| <img src="docs/renders/depth-stop.jpg" width="400" alt="压到底时齿条停在深度限位上"> | <img src="docs/renders/clamp-tray.jpg" width="400" alt="夹板夹住木块当台面"> |
+| **背面** | |
+| <img src="docs/renders/back.jpg" width="400" alt="背面和走线"> | |
 
 ## 文件
 
